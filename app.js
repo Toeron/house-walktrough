@@ -11,6 +11,9 @@ const canvas = document.getElementById('viewport');
 const roomLabelEl = document.getElementById('room-label');
 const walkPrompt = document.getElementById('walk-prompt');
 const crosshair = document.getElementById('crosshair');
+const joystickEl = document.getElementById('joystick');
+const joystickKnob = document.getElementById('joystick-knob');
+const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches;
 const btnMode = document.getElementById('btn-mode');
 const btnDoors = document.getElementById('btn-doors');
 const btnRoof = document.getElementById('btn-roof');
@@ -119,6 +122,17 @@ let doorsOpen = false;
 let roofHidden = false;
 let eveningMode = false;
 let pointerLocked = false;
+let touchMoveX = 0; // -1..1 (left/right)
+let touchMoveY = 0; // -1..1 (back/forward)
+let joyTouchId = null;
+let lookTouchId = null;
+let lastLookX = 0;
+let lastLookY = 0;
+
+if (isTouchDevice) {
+  walkPrompt.classList.add('fade-out');
+  joystickEl.classList.remove('hidden');
+}
 
 const player = {
   pos: ROOMS.woonkamer.pos.clone(),
@@ -242,12 +256,20 @@ function setMode(nextMode) {
     if (document.pointerLockElement) document.exitPointerLock();
     walkPrompt.classList.add('fade-out');
     crosshair.classList.add('hidden');
+    joystickEl.classList.add('hidden');
+    touchMoveX = 0;
+    touchMoveY = 0;
     camera.position.set(-8.0, 8.0, 11.5);
     orbit.target.set(1.2, 2.8, -4.7);
     orbit.update();
   } else {
     syncWalkCamera();
-    walkPrompt.classList.remove('fade-out');
+    if (isTouchDevice) {
+      joystickEl.classList.remove('hidden');
+      walkPrompt.classList.add('fade-out');
+    } else {
+      walkPrompt.classList.remove('fade-out');
+    }
   }
 }
 
@@ -294,12 +316,98 @@ roomButtons.forEach((btn) =>
 );
 
 walkPrompt.addEventListener('click', () => {
-  if (mode === 'walk') canvas.requestPointerLock();
+  if (mode === 'walk') {
+    if (isTouchDevice) walkPrompt.classList.add('fade-out');
+    else canvas.requestPointerLock?.();
+  }
 });
 
 canvas.addEventListener('click', () => {
-  if (mode === 'walk' && !pointerLocked) canvas.requestPointerLock();
+  if (mode === 'walk' && !pointerLocked && !isTouchDevice) canvas.requestPointerLock?.();
 });
+
+// --- Mobile Touch Controls (Left Joystick = Walk, Canvas Drag = Look) ---
+const JOY_MAX_R = 36;
+function updateJoystick(clientX, clientY) {
+  const rect = joystickEl.getBoundingClientRect();
+  const cx = rect.left + rect.width * 0.5;
+  const cy = rect.top + rect.height * 0.5;
+  let dx = clientX - cx;
+  let dy = clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > JOY_MAX_R) {
+    dx = (dx / dist) * JOY_MAX_R;
+    dy = (dy / dist) * JOY_MAX_R;
+  }
+  joystickKnob.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+  touchMoveX = dx / JOY_MAX_R;
+  touchMoveY = -dy / JOY_MAX_R;
+}
+
+function resetJoystick() {
+  joyTouchId = null;
+  touchMoveX = 0;
+  touchMoveY = 0;
+  joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
+}
+
+joystickEl.addEventListener('touchstart', (e) => {
+  if (mode !== 'walk') return;
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  joyTouchId = t.identifier;
+  updateJoystick(t.clientX, t.clientY);
+}, { passive: false });
+
+joystickEl.addEventListener('touchmove', (e) => {
+  if (mode !== 'walk' || joyTouchId === null) return;
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyTouchId) updateJoystick(t.clientX, t.clientY);
+  }
+}, { passive: false });
+
+joystickEl.addEventListener('touchend', (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyTouchId) resetJoystick();
+  }
+});
+joystickEl.addEventListener('touchcancel', resetJoystick);
+
+canvas.addEventListener('touchstart', (e) => {
+  if (mode !== 'walk') return;
+  for (const t of e.changedTouches) {
+    if (lookTouchId === null && t.identifier !== joyTouchId) {
+      lookTouchId = t.identifier;
+      lastLookX = t.clientX;
+      lastLookY = t.clientY;
+    }
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchmove', (e) => {
+  if (mode !== 'walk' || lookTouchId === null) return;
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookTouchId) {
+      const dx = t.clientX - lastLookX;
+      const dy = t.clientY - lastLookY;
+      lastLookX = t.clientX;
+      lastLookY = t.clientY;
+      const sens = 0.0052;
+      player.yaw -= dx * sens;
+      player.pitch = THREE.MathUtils.clamp(player.pitch - dy * sens, -1.42, 1.42);
+    }
+  }
+}, { passive: false });
+
+const clearLookTouch = (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookTouchId) lookTouchId = null;
+  }
+};
+canvas.addEventListener('touchend', clearLookTouch);
+canvas.addEventListener('touchcancel', clearLookTouch);
 
 document.addEventListener('pointerlockchange', () => {
   pointerLocked = document.pointerLockElement === canvas;
@@ -425,10 +533,12 @@ function animate() {
     if (keys.has('KeyS') || keys.has('ArrowDown')) move.sub(forward);
     if (keys.has('KeyD') || keys.has('ArrowRight')) move.add(right);
     if (keys.has('KeyA') || keys.has('ArrowLeft')) move.sub(right);
+    if (Math.abs(touchMoveY) > 0.08) move.addScaledVector(forward, touchMoveY);
+    if (Math.abs(touchMoveX) > 0.08) move.addScaledVector(right, touchMoveX);
 
-    const isMoving = move.lengthSq() > 0.001;
+    const isMoving = move.lengthSq() > 0.002;
     if (isMoving) {
-      move.normalize();
+      if (move.lengthSq() > 1) move.normalize();
       const speed = player.crouching
         ? 1.4
         : (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 4.4 : 2.5;
