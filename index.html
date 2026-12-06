@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grutto 4 — 3D Architectural Walkthrough</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="viewport"></canvas>
+
+  <!-- Minimal Top-Left Location Badge -->
+  <header class="hud-top-left" aria-live="polite">
+    <div class="brand">GRUTTO 4</div>
+    <div class="divider"></div>
+    <div id="room-label" class="room-label">Loading model…</div>
+  </header>
+
+  <!-- Top-Right Mode & Environment Toggles -->
+  <div class="hud-top-right">
+    <button id="btn-mode" class="pill active" title="Switch between First-Person Walk and 3D Orbit (Tab)">Walk</button>
+    <button id="btn-doors" class="pill" title="Open or close exterior & garage doors (E)">Doors</button>
+    <button id="btn-roof" class="pill" title="Toggle roof cutaway (R)">Roof</button>
+    <button id="btn-lighting" class="pill" title="Toggle Daylight / Evening (L)">Daylight</button>
+  </div>
+
+  <!-- Center Crosshair (visible only while pointer-locked in Walk mode) -->
+  <div id="crosshair" class="crosshair hidden" aria-hidden="true"></div>
+
+  <!-- Entry Prompt Overlay (Walk Mode) -->
+  <div id="walk-prompt" class="walk-prompt">
+    <div class="prompt-card">
+      <h1>Grutto 4</h1>
+      <p>Click anywhere to walk inside</p>
+      <div class="keys">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
+        <span><kbd>Mouse</kbd> Look</span>
+        <span><kbd>Shift</kbd> Fast</span>
+        <span><kbd>C</kbd> Crouch</span>
+        <span><kbd>E</kbd> Doors</span>
+        <span><kbd>R</kbd> Roof</span>
+        <span><kbd>Tab</kbd> Orbit</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Room Quick-Jump Dock -->
+  <nav class="hud-bottom" aria-label="Room navigation">
+    <button class="room-btn active" data-room="woonkamer">Woonkamer</button>
+    <button class="room-btn" data-room="keuken">Keuken</button>
+    <button class="room-btn" data-room="overloop">1e Verdieping</button>
+    <button class="room-btn" data-room="badkamer">Badkamer</button>
+    <button class="room-btn" data-room="zolder">Zolder</button>
+    <button class="room-btn" data-room="garage">Garage</button>
+    <button class="room-btn" data-room="exterior">Exterior</button>
+  </nav>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
