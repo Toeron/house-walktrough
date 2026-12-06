@@ -326,8 +326,8 @@ canvas.addEventListener('click', () => {
   if (mode === 'walk' && !pointerLocked && !isTouchDevice) canvas.requestPointerLock?.();
 });
 
-// --- Mobile Touch Controls (Left Joystick = Walk, Canvas Drag = Look) ---
-const JOY_MAX_R = 36;
+// --- Mobile & Touch Controls (Pointer Events: Left Joystick = Walk, Canvas Drag = Look) ---
+const JOY_MAX_R = 38;
 function updateJoystick(clientX, clientY) {
   const rect = joystickEl.getBoundingClientRect();
   const cx = rect.left + rect.width * 0.5;
@@ -351,63 +351,69 @@ function resetJoystick() {
   joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
 }
 
-joystickEl.addEventListener('touchstart', (e) => {
+function revealTouchControls() {
+  if (mode === 'walk') {
+    joystickEl.classList.remove('hidden');
+    walkPrompt.classList.add('fade-out');
+  }
+}
+
+joystickEl.addEventListener('pointerdown', (e) => {
   if (mode !== 'walk') return;
   e.preventDefault();
-  const t = e.changedTouches[0];
-  joyTouchId = t.identifier;
-  updateJoystick(t.clientX, t.clientY);
-}, { passive: false });
+  e.stopPropagation();
+  joyTouchId = e.pointerId;
+  joystickEl.setPointerCapture?.(e.pointerId);
+  updateJoystick(e.clientX, e.clientY);
+});
 
-joystickEl.addEventListener('touchmove', (e) => {
-  if (mode !== 'walk' || joyTouchId === null) return;
+joystickEl.addEventListener('pointermove', (e) => {
+  if (mode !== 'walk' || e.pointerId !== joyTouchId) return;
   e.preventDefault();
-  for (const t of e.changedTouches) {
-    if (t.identifier === joyTouchId) updateJoystick(t.clientX, t.clientY);
-  }
-}, { passive: false });
+  updateJoystick(e.clientX, e.clientY);
+});
 
-joystickEl.addEventListener('touchend', (e) => {
-  for (const t of e.changedTouches) {
-    if (t.identifier === joyTouchId) resetJoystick();
+joystickEl.addEventListener('pointerup', (e) => {
+  if (e.pointerId === joyTouchId) resetJoystick();
+});
+joystickEl.addEventListener('pointercancel', (e) => {
+  if (e.pointerId === joyTouchId) resetJoystick();
+});
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (mode !== 'walk') return;
+  if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+    revealTouchControls();
+    if (lookTouchId === null && e.pointerId !== joyTouchId) {
+      e.preventDefault();
+      lookTouchId = e.pointerId;
+      lastLookX = e.clientX;
+      lastLookY = e.clientY;
+      canvas.setPointerCapture?.(e.pointerId);
+    }
   }
 });
-joystickEl.addEventListener('touchcancel', resetJoystick);
 
-canvas.addEventListener('touchstart', (e) => {
-  if (mode !== 'walk') return;
-  for (const t of e.changedTouches) {
-    if (lookTouchId === null && t.identifier !== joyTouchId) {
-      lookTouchId = t.identifier;
-      lastLookX = t.clientX;
-      lastLookY = t.clientY;
-    }
-  }
-}, { passive: true });
-
-canvas.addEventListener('touchmove', (e) => {
-  if (mode !== 'walk' || lookTouchId === null) return;
+canvas.addEventListener('pointermove', (e) => {
+  if (mode !== 'walk' || e.pointerId !== lookTouchId) return;
   e.preventDefault();
-  for (const t of e.changedTouches) {
-    if (t.identifier === lookTouchId) {
-      const dx = t.clientX - lastLookX;
-      const dy = t.clientY - lastLookY;
-      lastLookX = t.clientX;
-      lastLookY = t.clientY;
-      const sens = 0.0052;
-      player.yaw -= dx * sens;
-      player.pitch = THREE.MathUtils.clamp(player.pitch - dy * sens, -1.42, 1.42);
-    }
-  }
-}, { passive: false });
+  const dx = e.clientX - lastLookX;
+  const dy = e.clientY - lastLookY;
+  lastLookX = e.clientX;
+  lastLookY = e.clientY;
+  const sens = 0.0055;
+  player.yaw -= dx * sens;
+  player.pitch = THREE.MathUtils.clamp(player.pitch - dy * sens, -1.42, 1.42);
+});
 
-const clearLookTouch = (e) => {
-  for (const t of e.changedTouches) {
-    if (t.identifier === lookTouchId) lookTouchId = null;
-  }
+const clearLookPointer = (e) => {
+  if (e.pointerId === lookTouchId) lookTouchId = null;
 };
-canvas.addEventListener('touchend', clearLookTouch);
-canvas.addEventListener('touchcancel', clearLookTouch);
+canvas.addEventListener('pointerup', clearLookPointer);
+canvas.addEventListener('pointercancel', clearLookPointer);
+
+// Fallback: reveal joystick immediately on any touchstart anywhere
+window.addEventListener('touchstart', revealTouchControls, { once: true, passive: true });
 
 document.addEventListener('pointerlockchange', () => {
   pointerLocked = document.pointerLockElement === canvas;

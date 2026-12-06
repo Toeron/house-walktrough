@@ -8,10 +8,14 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
   background: #16181d;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   color: #f4f4f2;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   -webkit-font-smoothing: antialiased;
 }
 
