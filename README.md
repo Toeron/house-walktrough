@@ -1,6 +1,6 @@
-# Grutto 4 — 3D Web Walkthrough
+# House — 3D Web Walkthrough
 
-Interactive 1:1 scale WebGL architectural walkthrough of **Grutto 4** exported directly from SolidCraft (`models/grutto4.glb`) and rendered with Three.js. Zero build step required — ready for GitHub Pages.
+Interactive 1:1 scale WebGL architectural walkthrough of a house exported directly from SolidCraft (`models/grutto4.glb`) and rendered with Three.js. Zero build step required — ready for GitHub Pages.
 
 ## Host on GitHub Pages
 1. Create a new GitHub repository and push the contents of this folder (`index.html`, `style.css`, `app.js`, `models/grutto4.glb`).
